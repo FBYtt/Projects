@@ -14,26 +14,27 @@ clock = pg.time.Clock()
 
 minions = []
 bullets = []
+cells = []
+used_cells = []
 seconds = 0
 lives = 3
 shoot_timer = 0
 small_font = 20
 dice_scale = 0.3
 game_state = "playing"
-pip = 7
-colour = "gray"
-
-board = [["","","","",""],
-         ["","","","",""],
-         ["","","","",""]]
+colours = ["gray","yellow","red","blue","green"]
 
 
 #Fonts
 font = pg.font.SysFont("comicsans", int(small_font))
 
 #images
-basic_dice_image = pg.image.load(f"dice_set/{colour}/{colour}_{pip}.png").convert_alpha()
-
+gray_dice_image = pg.image.load("dice_set/gray/gray_1.png").convert_alpha()
+blue_dice_image = pg.image.load("dice_set/blue/blue_1.png").convert_alpha()
+red_dice_image = pg.image.load("dice_set/red/red_1.png").convert_alpha()
+yellow_dice_image = pg.image.load("dice_set/yellow/yellow_1.png").convert_alpha()
+green_dice_image = pg.image.load("dice_set/green/green_1.png").convert_alpha()
+dice_images = [gray_dice_image,blue_dice_image,red_dice_image,yellow_dice_image,green_dice_image]
 class Monster:
     def __init__(self,health,width,height,speed,y):
         self.health = health
@@ -63,17 +64,17 @@ class Monster:
 
 class Dice():
     def __init__(self,x,y,image,shoot_speed,scale):
-        self.width = 50
-        self.height = 50
-        width = image.get_width()
-        height = image.get_height()
+        self.width = 80
+        self.height = 80
+        self.width = gray_dice_image.get_width()
+        self.height = gray_dice_image.get_height()
         self.x = x
         self.y = y
-        self.image = pg.transform.scale(image,(int(width * scale),int(height * scale)))
+        self.image = pg.transform.scale(image,(int(self.width * scale),int(self.height * scale)))
         self.shoot_speed = shoot_speed
         self.time_passed = 0
         self.rect = self.image.get_rect()
-        self.rect.center = (x, y)
+        self.rect = (x, y)
     def calculate(self,minions):
 
         if minions[0].state == 1:
@@ -104,7 +105,7 @@ class Dice():
             self.time_passed += dt
         if self.time_passed >= self.shoot_speed and len(minions) > 0:
             vel_x,vel_y = self.calculate(minions)
-            bullets.append(Bullet(self.x ,self.y ,vel_x,vel_y,20,(140,0,0)))
+            bullets.append(Bullet(self.x + 40 ,self.y + 40 ,vel_x,vel_y,20,(140,0,0)))
             self.time_passed = 0
 
 
@@ -141,29 +142,57 @@ class Button:
     def __init__(self,x,y,width,height,name):
         self.x = x
         self.y = y
-        width = basic_dice_image.get_width()
-        height = basic_dice_image.get_height()
+        width = gray_dice_image.get_width()
+        height = gray_dice_image.get_height()
         self.colour = (255,255,255)
         self.name = name
-        self.image = pg.transform.scale(basic_dice_image,(int(width * 0.3125),int(height * 0.3125)))
+        self.image = pg.transform.scale(gray_dice_image,(int(width * 0.3125),int(height * 0.3125)))
         self.rect = self.image.get_rect(topleft=(self.x, self.y))
     def draw(self,screen):
-        #pg.draw.rect(screen,self.colour,self.rect)
-        screen.blit(self.image,self.rect)
+        pg.draw.rect(screen,self.colour,self.rect)
+        #screen.blit(self.image,self.rect)
     def is_clicked(self,event):
         if event.type == pg.MOUSEBUTTONDOWN:
             return self.rect.collidepoint(event.pos)
         return False
+
+class Board:
+    def __init__(self):
+        self.x = 615
+        self.y = int(screen_height/3 +320)
+        self.cell = ()
+        self.cell_size = 80
+        self.colour = (255,255,255)
+        self.image = pg.transform.scale(gray_dice_image,(int(gray_dice_image.get_width() * 0.3125),int(gray_dice_image.get_height() * 0.3125)))
+    def build_cells_coordinates(self):
+        counter = 1
+        for column in range(3):
+            for row in range(5):
+                self.cell = (self.x + (row-1) * 120,self.y + (column-1) * 120,counter)
+                cells.append(self.cell)
+                counter += 1
+
+
+    def draw(self,screen):
+        for column in range(3):
+            for row in range(5):
+                self.rect = pg.Rect(self.x -2+ (row-1) * 120,self.y -2 + (column-1) * 120,self.cell_size,self.cell_size)
+                pg.draw.rect(screen,self.colour,self.rect)
+
 
 
 
 dices = []
 running = True
 paused = False
-button_test = Button(500,500,50,50,"test")
+board = Board()
+button_test = Button(1400,500,50,50,"test")
 buttons = [button_test]
+board.build_cells_coordinates()
+
 print(button_test.rect)
 test_minion = Monster(1000, 100, 100, 2, screen_height)
+
 while running:
     for event in pg.event.get():
         #random keys handling
@@ -177,27 +206,50 @@ while running:
             if event.key == pg.K_SPACE:
                 list.clear(minions)
                 list.clear(dices)
+                list.clear(used_cells)
+                list.clear(cells)
+                board.build_cells_coordinates()
             if event.key == pg.K_DELETE:
                 pass
         #Buttons handling
         for button in buttons:
             if button.is_clicked(event) and button.name == "test" and len(dices) < 15:
-                dices.append(Dice(random.randint(200,screen_width-200),random.randint(int(screen_height / 3),screen_height),basic_dice_image,0.5,dice_scale))
+                if len(used_cells) == 0:
+                    pick = random.choice(cells)
+                    used_cells.append(pick)
+                    cell_x = pick[0]
+                    cell_y = pick[1]
+                    dice_colour = random.choice(colours)
+                    dices.append(Dice(cell_x, cell_y,random.choice(dice_images), 0.5, dice_scale))
+                    cells.remove(pick)
+                else:
+                        pick = random.choice(cells)
+                        if pick in used_cells:
+                            pick = random.choice(cells)
+                        elif pick != used_cells:
+                            cell_x = pick[0]
+                            cell_y = pick[1]
+                            dices.append(Dice(cell_x,cell_y,random.choice(dice_images),0.5,dice_scale))
+                            used_cells.append(pick)
+                            cells.remove(pick)
+
     if game_state == "playing":
         if not paused:
             dt = clock.tick(60) / 1000
             seconds += dt
             screen.fill((120, 120, 200))
             #Drawables
-            #Path
-            pg.draw.line(screen,(0,0,0),(200 + test_minion.width/2,screen_height),(200+ test_minion.width/2,screen_height/3 + test_minion.height/2),20)
-            pg.draw.line(screen,(0,0,0),(200+ test_minion.width/2,screen_height/3 + test_minion.height/2),(screen_width - 200 - test_minion.width/2,screen_height/3 + test_minion.height/2),20)
-            pg.draw.line(screen,(0,0,0),(screen_width - 200 - test_minion.width/2,screen_height/3 + test_minion.height/2),(screen_width - 200 - test_minion.width/2,screen_height),20)
-            pg.draw.circle(screen,(0,0,0),(200+ test_minion.width/2,screen_height/3 + test_minion.height/2),9)
-            pg.draw.circle(screen, (0, 0, 0), (screen_width - 198 - test_minion.width/2,screen_height/3 + test_minion.height/2),9)
-            #Board outline
-            pg.draw.rect(screen,(0,0,0),(350+ test_minion.width/2,screen_height/3 +160,750,400),0,10)
 
+            #Path
+            pg.draw.line(screen,(0,0,0),(250,screen_height),(250,screen_height/3 + 50),20)#left line
+            pg.draw.line(screen,(0,0,0),(250,screen_height/3 + 50),(screen_width - 250,screen_height/3 + 50),20)#top line
+            pg.draw.line(screen,(0,0,0),(screen_width - 250,screen_height/3 + 50),(screen_width - 250,screen_height),20)#right line
+            pg.draw.circle(screen,(0,0,0),(250,screen_height/3 + 50),9)#left circle
+            pg.draw.circle(screen, (0, 0, 0), (screen_width - 198 - 50,screen_height/3 + 50),9)#right circle
+            #Board outline
+            pg.draw.rect(screen,(0,0,0),(450,screen_height/3 +160,650,400),0,10)#board backboard
+            #Cells
+            board.draw(screen)
             #Lists and functions!!!
 
             #Buttons
@@ -225,7 +277,6 @@ while running:
             if seconds >= 1:
                 minions.append(Monster(1000, 100, 100, 2, screen_height))
                 seconds = 0
-                print(f"Nr of minions: {len(minions)}")
             #Minionsss
             for minion in minions[:]:
                 minion.move()
@@ -235,9 +286,6 @@ while running:
                 if minion.health <= 0:
                     minions.remove(minion)
                     list.clear(bullets)
-
-
-
 
 
 
